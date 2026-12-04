@@ -1,0 +1,53 @@
+name: Build XR Saturate for Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+  pull_request:
+
+jobs:
+  build-windows:
+    name: Windows VST3
+    runs-on: windows-2022
+
+    steps:
+      - name: Download repository
+        uses: actions/checkout@v4
+
+      - name: Configure Release build
+        shell: pwsh
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+
+      - name: Build XR Saturate
+        shell: pwsh
+        run: cmake --build build --config Release --parallel 2
+
+      - name: Confirm the VST3 was created
+        shell: pwsh
+        run: |
+          $plugin = "build/XRSaturate_artefacts/Release/VST3/XR Saturate.vst3"
+          if (-not (Test-Path $plugin)) {
+              Write-Host "The expected VST3 was not found."
+              Get-ChildItem build -Recurse | Select-Object FullName
+              exit 1
+          }
+          Write-Host "VST3 created: $plugin"
+
+      - name: Collect the plugin for download
+        shell: pwsh
+        run: |
+          $package = "XR-Saturate-Windows"
+          $plugin = "build/XRSaturate_artefacts/Release/VST3/XR Saturate.vst3"
+          New-Item -ItemType Directory -Force -Path $package | Out-Null
+          Copy-Item -Path $plugin -Destination $package -Recurse -Force
+          Copy-Item -Path "LICENSE" -Destination $package -Force
+          Copy-Item -Path "README.md" -Destination $package -Force
+
+      - name: Upload the compiled plugin
+        uses: actions/upload-artifact@v4
+        with:
+          name: XR-Saturate-Windows-VST3
+          path: XR-Saturate-Windows
+          if-no-files-found: error
+          retention-days: 30
